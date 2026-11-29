@@ -7,7 +7,7 @@ export default function CertificatesPage() {
     <SitePage title="Certificates" description="Earn downloadable certificates as you progress through A1–C2.">
       <p>
         Certificates are issued automatically when assessment scoring awards a level. Open your student dashboard to
-        download certificate files for each earned level.
+        download a PDF for each earned level.
       </p>
       <div className="pt-4">
         <Link href="/student/dashboard">

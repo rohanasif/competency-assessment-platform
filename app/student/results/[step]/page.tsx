@@ -293,7 +293,7 @@ function ResultsContent() {
                 {result.certificateEarned && (
                   <Button onClick={handleDownloadCertificate} className="w-full bg-transparent" variant="outline">
                     <Download className="h-4 w-4 mr-2" />
-                    Download Certificate
+                    Download PDF
                   </Button>
                 )}
 
