@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Award, CheckCircle, XCircle, Download, Home, ArrowRight, BookOpen, TrendingUp } from "lucide-react"
 import Link from "next/link"
+import { downloadCertificate } from "@/lib/client-auth"
 
 interface AssessmentResult {
   step: number
@@ -133,28 +134,19 @@ function ResultsContent() {
     return "text-red-600"
   }
 
-  const handleDownloadCertificate = async () => {
+  const handleDownloadCertificate = () => {
+    if (!result?.level || result.level === "Failed") return
+    let fullName = "Student"
     try {
-      const response = await fetch(`/api/certificates/download/${result?.level}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
-        },
-      })
-
-      if (response.ok) {
-        const blob = await response.blob()
-        const url = window.URL.createObjectURL(blob)
-        const a = document.createElement("a")
-        a.href = url
-        a.download = `${result?.level}_Certificate.pdf`
-        document.body.appendChild(a)
-        a.click()
-        window.URL.revokeObjectURL(url)
-        document.body.removeChild(a)
+      const token = localStorage.getItem("accessToken")
+      if (token) {
+        const payload = JSON.parse(atob(token.split(".")[1] || ""))
+        if (payload.email) fullName = String(payload.email).split("@")[0]
       }
-    } catch (error) {
-      console.error("Error downloading certificate:", error)
+    } catch {
+      // ignore decode errors
     }
+    downloadCertificate(result.level, fullName)
   }
 
   if (isLoading || !result) {
@@ -301,7 +293,7 @@ function ResultsContent() {
                 {result.certificateEarned && (
                   <Button onClick={handleDownloadCertificate} className="w-full bg-transparent" variant="outline">
                     <Download className="h-4 w-4 mr-2" />
-                    Download Certificate
+                    Download PDF
                   </Button>
                 )}
 

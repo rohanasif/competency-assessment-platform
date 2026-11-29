@@ -12,7 +12,7 @@ export default function HelpPage() {
         before the timer ends, then submit.
       </p>
       <p>
-        <strong>Certificates:</strong> Passed levels appear on your dashboard with a downloadable certificate file.
+        <strong>Certificates:</strong> Passed levels appear on your dashboard with a downloadable PDF certificate.
       </p>
       <p>
         <strong>Need more help?</strong> Visit the Contact page or email support@testschool.com.
