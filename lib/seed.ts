@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs"
-import { User } from "@/lib/models"
+import { User, UserProgress } from "@/lib/models"
 
 const DEMO_USERS = [
   {
@@ -28,24 +28,31 @@ const DEMO_USERS = [
 /** Upsert README demo accounts with correct password hashes. */
 export async function ensureDemoUsers() {
   for (const demo of DEMO_USERS) {
-    const existing = await User.findOne({ email: demo.email })
     const hashedPassword = await bcrypt.hash(demo.password, 10)
-
-    if (!existing) {
-      await User.create({
-        ...demo,
-        password: hashedPassword,
+    const user = await User.findOneAndUpdate(
+      { email: demo.email },
+      {
+        firstName: demo.firstName,
+        lastName: demo.lastName,
+        role: demo.role,
         isVerified: true,
-      })
-      continue
-    }
+        password: hashedPassword,
+        email: demo.email,
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    )
 
-    // Keep demo accounts usable after migrating off the broken mock hash.
-    existing.firstName = demo.firstName
-    existing.lastName = demo.lastName
-    existing.role = demo.role
-    existing.isVerified = true
-    existing.password = hashedPassword
-    await existing.save()
+    // Ensure progress docs exist for demo accounts without wiping earned history.
+    const existingProgress = await UserProgress.findOne({ userId: user._id })
+    if (!existingProgress) {
+      await UserProgress.create({
+        userId: user._id,
+        currentLevel: "Not Started",
+        currentStep: 1,
+        completedSteps: [],
+        failedAtStep1: false,
+        certificates: [],
+      })
+    }
   }
 }

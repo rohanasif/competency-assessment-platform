@@ -42,10 +42,31 @@ const UserProgressSchema = new Schema(
   { timestamps: true },
 )
 
+const PasswordResetSchema = new Schema({
+  email: { type: String, required: true, lowercase: true, trim: true, index: true },
+  otp: { type: String, required: true },
+  expiresAt: { type: Date, required: true },
+})
+
+const PlatformSettingsSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true, default: "default" },
+    assessmentMinutesPerQuestion: { type: Number, default: 1 },
+    questionsPerAssessment: { type: Number, default: 44 },
+    allowStep1Retake: { type: Boolean, default: false },
+    supportEmail: { type: String, default: "support@testschool.com" },
+  },
+  { timestamps: true },
+)
+
 export type UserDoc = InferSchemaType<typeof UserSchema> & { _id: mongoose.Types.ObjectId }
 export type OTPDoc = InferSchemaType<typeof OTPSchema> & { _id: mongoose.Types.ObjectId }
 export type AssessmentDoc = InferSchemaType<typeof AssessmentSchema> & { _id: mongoose.Types.ObjectId }
 export type UserProgressDoc = InferSchemaType<typeof UserProgressSchema> & { _id: mongoose.Types.ObjectId }
+export type PasswordResetDoc = InferSchemaType<typeof PasswordResetSchema> & { _id: mongoose.Types.ObjectId }
+export type PlatformSettingsDoc = InferSchemaType<typeof PlatformSettingsSchema> & {
+  _id: mongoose.Types.ObjectId
+}
 
 export const User: Model<UserDoc> = mongoose.models.User || mongoose.model<UserDoc>("User", UserSchema)
 export const OTP: Model<OTPDoc> = mongoose.models.OTP || mongoose.model<OTPDoc>("OTP", OTPSchema)
@@ -53,3 +74,8 @@ export const Assessment: Model<AssessmentDoc> =
   mongoose.models.Assessment || mongoose.model<AssessmentDoc>("Assessment", AssessmentSchema)
 export const UserProgress: Model<UserProgressDoc> =
   mongoose.models.UserProgress || mongoose.model<UserProgressDoc>("UserProgress", UserProgressSchema)
+export const PasswordReset: Model<PasswordResetDoc> =
+  mongoose.models.PasswordReset || mongoose.model<PasswordResetDoc>("PasswordReset", PasswordResetSchema)
+export const PlatformSettings: Model<PlatformSettingsDoc> =
+  mongoose.models.PlatformSettings ||
+  mongoose.model<PlatformSettingsDoc>("PlatformSettings", PlatformSettingsSchema)

@@ -1,13 +1,14 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { BookOpen, Clock, Award, TrendingUp, Play, CheckCircle, XCircle, AlertCircle } from "lucide-react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
+import { AlertCircle, Award, BookOpen, CheckCircle, Clock, Play, TrendingUp, XCircle } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Progress } from "@/components/ui/progress"
+import { authFetch, downloadCertificate, logoutAndRedirect } from "@/lib/client-auth"
 
 interface UserProgress {
   currentLevel: string
@@ -34,62 +35,52 @@ export default function StudentDashboard() {
     completedSteps: [],
     failedAtStep1: false,
     certificates: [],
-    lastAssessmentDate: undefined,
   })
   const [assessmentHistory, setAssessmentHistory] = useState<AssessmentHistory[]>([])
+  const [userName, setUserName] = useState("Student")
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState("")
 
   useEffect(() => {
-    fetchUserProgress()
-    fetchAssessmentHistory()
+    const load = async () => {
+      try {
+        const token = localStorage.getItem("accessToken")
+        if (token) {
+          try {
+            const payload = JSON.parse(atob(token.split(".")[1] || ""))
+            if (payload.email) setUserName(String(payload.email).split("@")[0])
+          } catch {
+            // ignore decode errors
+          }
+        }
+
+        const [progressRes, historyRes] = await Promise.all([
+          authFetch("/api/users/me/progress"),
+          authFetch("/api/users/me/assessments"),
+        ])
+
+        const progressData = await progressRes.json()
+        const historyData = await historyRes.json()
+
+        if (!progressRes.ok) throw new Error(progressData.message || "Failed to load progress")
+        if (!historyRes.ok) throw new Error(historyData.message || "Failed to load history")
+
+        setUserProgress(progressData)
+        setAssessmentHistory(historyData.assessments || [])
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load dashboard")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    load()
   }, [])
 
-  const fetchUserProgress = async () => {
-    try {
-      // Mock data - replace with actual API call
-      setUserProgress({
-        currentLevel: "A2",
-        currentStep: 2,
-        completedSteps: [1],
-        failedAtStep1: false,
-        certificates: ["A1", "A2"],
-        lastAssessmentDate: "2025-01-08",
-      })
-    } catch (error) {
-      console.error("Failed to fetch user progress:", error)
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const fetchAssessmentHistory = async () => {
-    try {
-      // Mock data - replace with actual API call
-      setAssessmentHistory([
-        {
-          id: "1",
-          step: 1,
-          score: 78,
-          level: "A2",
-          completedAt: "2025-01-08T10:30:00Z",
-          status: "passed",
-        },
-      ])
-    } catch (error) {
-      console.error("Failed to fetch assessment history:", error)
-    }
-  }
-
   const getStepStatus = (step: number) => {
-    if (userProgress.completedSteps.includes(step)) {
-      return "completed"
-    } else if (step === userProgress.currentStep && !userProgress.failedAtStep1) {
-      return "available"
-    } else if (step === 1 && userProgress.failedAtStep1) {
-      return "failed"
-    } else {
-      return "locked"
-    }
+    if (userProgress.completedSteps.includes(step)) return "completed"
+    if (step === userProgress.currentStep && !userProgress.failedAtStep1) return "available"
+    if (step === 1 && userProgress.failedAtStep1) return "failed"
+    return "locked"
   }
 
   const getStepDescription = (step: number) => {
@@ -106,32 +97,22 @@ export default function StudentDashboard() {
   }
 
   const getLevelColor = (level: string) => {
-    switch (level) {
-      case "A1":
-      case "A2":
-        return "bg-green-100 text-green-800"
-      case "B1":
-      case "B2":
-        return "bg-blue-100 text-blue-800"
-      case "C1":
-      case "C2":
-        return "bg-purple-100 text-purple-800"
-      default:
-        return "bg-gray-100 text-gray-800"
-    }
+    if (level.startsWith("A")) return "bg-green-100 text-green-800"
+    if (level.startsWith("B")) return "bg-blue-100 text-blue-800"
+    if (level.startsWith("C")) return "bg-purple-100 text-purple-800"
+    return "bg-gray-100 text-gray-800"
   }
 
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600" />
       </div>
     )
   }
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
       <header className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
@@ -140,8 +121,8 @@ export default function StudentDashboard() {
               <span className="text-xl font-bold text-gray-900">Test_School</span>
             </div>
             <div className="flex items-center space-x-4">
-              <span className="text-sm text-gray-600">Welcome, Student</span>
-              <Button variant="outline" size="sm">
+              <span className="text-sm text-gray-600">Welcome, {userName}</span>
+              <Button variant="outline" size="sm" onClick={logoutAndRedirect}>
                 Logout
               </Button>
             </div>
@@ -150,13 +131,17 @@ export default function StudentDashboard() {
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Current Status */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Dashboard</h1>
           <p className="text-gray-600">Track your digital competency assessment progress</p>
         </div>
 
-        {/* Progress Overview */}
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
         <div className="grid md:grid-cols-3 gap-6 mb-8">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -196,7 +181,6 @@ export default function StudentDashboard() {
           </Card>
         </div>
 
-        {/* Assessment Steps */}
         <div className="grid lg:grid-cols-2 gap-8 mb-8">
           <div>
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Assessment Steps</h2>
@@ -206,7 +190,15 @@ export default function StudentDashboard() {
                 return (
                   <Card
                     key={step}
-                    className={`${status === "completed" ? "border-green-200 bg-green-50" : status === "failed" ? "border-red-200 bg-red-50" : status === "available" ? "border-blue-200 bg-blue-50" : "border-gray-200 bg-gray-50"}`}
+                    className={`${
+                      status === "completed"
+                        ? "border-green-200 bg-green-50"
+                        : status === "failed"
+                          ? "border-red-200 bg-red-50"
+                          : status === "available"
+                            ? "border-blue-200 bg-blue-50"
+                            : "border-gray-200 bg-gray-50"
+                    }`}
                   >
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
@@ -246,7 +238,12 @@ export default function StudentDashboard() {
                         </Link>
                       )}
                       {status === "completed" && (
-                        <div className="text-sm text-gray-600">Completed on {userProgress.lastAssessmentDate}</div>
+                        <div className="text-sm text-gray-600">
+                          Completed
+                          {userProgress.lastAssessmentDate
+                            ? ` on ${new Date(userProgress.lastAssessmentDate).toLocaleDateString()}`
+                            : ""}
+                        </div>
                       )}
                       {status === "failed" && (
                         <Alert variant="destructive">
@@ -267,8 +264,8 @@ export default function StudentDashboard() {
             <h2 className="text-xl font-semibold text-gray-900 mb-4">Certificates</h2>
             <div className="space-y-4">
               {userProgress.certificates.length > 0 ? (
-                userProgress.certificates.map((cert, index) => (
-                  <Card key={index}>
+                userProgress.certificates.map((cert) => (
+                  <Card key={cert}>
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-lg">Level {cert} Certificate</CardTitle>
@@ -277,8 +274,12 @@ export default function StudentDashboard() {
                     </CardHeader>
                     <CardContent>
                       <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Earned on {userProgress.lastAssessmentDate}</span>
-                        <Button variant="outline" size="sm">
+                        <span className="text-sm text-gray-600">
+                          {userProgress.lastAssessmentDate
+                            ? `Earned on ${new Date(userProgress.lastAssessmentDate).toLocaleDateString()}`
+                            : "Earned certificate"}
+                        </span>
+                        <Button variant="outline" size="sm" onClick={() => downloadCertificate(cert, userName)}>
                           Download PDF
                         </Button>
                       </div>
@@ -298,7 +299,6 @@ export default function StudentDashboard() {
               )}
             </div>
 
-            {/* Assessment History */}
             <h2 className="text-xl font-semibold text-gray-900 mb-4 mt-8">Recent Activity</h2>
             <div className="space-y-4">
               {assessmentHistory.length > 0 ? (

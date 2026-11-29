@@ -114,8 +114,13 @@ export async function POST(request: NextRequest) {
         userProgress.completedSteps.push(step)
       }
       userProgress.currentLevel = level
+      if (step === 1) {
+        userProgress.failedAtStep1 = false
+      }
       if (canProceed) {
-        userProgress.currentStep = step + 1
+        userProgress.currentStep = Math.max(userProgress.currentStep || 1, step + 1)
+      } else if (userProgress.currentStep < step) {
+        userProgress.currentStep = step
       }
       if (certificateEarned && !userProgress.certificates.includes(level)) {
         userProgress.certificates.push(level)
