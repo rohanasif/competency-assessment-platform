@@ -1,53 +1,37 @@
 import { type NextRequest, NextResponse } from "next/server"
-
-// Mock databases - replace with actual database
-const mockUsers: any[] = []
-const mockOTPs: any[] = []
-
-// Mock email service
-const sendOTPEmail = async (email: string, otp: string) => {
-  console.log(`Resending OTP ${otp} to ${email}`)
-  return true
-}
+import { connectDB } from "@/lib/mongodb"
+import { OTP, User } from "@/lib/models"
 
 export async function POST(request: NextRequest) {
   try {
+    await connectDB()
+
     const { email } = await request.json()
 
-    // Validation
     if (!email) {
       return NextResponse.json({ message: "Email is required" }, { status: 400 })
     }
 
-    // Check if user exists
-    const user = mockUsers.find((u) => u.email === email)
+    const normalizedEmail = String(email).toLowerCase().trim()
+    const user = await User.findOne({ email: normalizedEmail })
     if (!user) {
       return NextResponse.json({ message: "User not found" }, { status: 404 })
     }
 
-    // Check if user is already verified
     if (user.isVerified) {
       return NextResponse.json({ message: "User is already verified" }, { status: 400 })
     }
 
-    // Remove existing OTP for this email
-    const existingOTPIndex = mockOTPs.findIndex((record) => record.email === email)
-    if (existingOTPIndex > -1) {
-      mockOTPs.splice(existingOTPIndex, 1)
-    }
+    await OTP.deleteMany({ email: normalizedEmail })
 
-    // Generate new OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString()
-
-    // Store new OTP
-    mockOTPs.push({
-      email,
+    await OTP.create({
+      email: normalizedEmail,
       otp,
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(), // 10 minutes
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     })
 
-    // Send OTP email
-    await sendOTPEmail(email, otp)
+    console.log(`Resending OTP ${otp} to ${normalizedEmail}`)
 
     return NextResponse.json({
       message: "OTP sent successfully",
