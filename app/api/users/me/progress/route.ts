@@ -24,6 +24,12 @@ export async function GET(request: NextRequest) {
       })
     }
 
+    // Heal stale block flag if Step 1 was later completed/passed.
+    if (progress.failedAtStep1 && progress.completedSteps?.includes(1)) {
+      progress.failedAtStep1 = false
+      await progress.save()
+    }
+
     return NextResponse.json({
       currentLevel: progress.currentLevel,
       currentStep: progress.currentStep,

@@ -76,10 +76,12 @@ export default function StudentDashboard() {
     load()
   }, [])
 
+  const isBlockedAtStep1 = userProgress.failedAtStep1 && !userProgress.completedSteps.includes(1)
+
   const getStepStatus = (step: number) => {
     if (userProgress.completedSteps.includes(step)) return "completed"
-    if (step === userProgress.currentStep && !userProgress.failedAtStep1) return "available"
-    if (step === 1 && userProgress.failedAtStep1) return "failed"
+    if (step === 1 && isBlockedAtStep1) return "failed"
+    if (step === userProgress.currentStep && !isBlockedAtStep1) return "available"
     return "locked"
   }
 
@@ -171,12 +173,21 @@ export default function StudentDashboard() {
               <Clock className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">
-                {userProgress.failedAtStep1 ? "Blocked" : `Step ${userProgress.currentStep}`}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {userProgress.failedAtStep1 ? "Failed at Step 1" : "Ready to take"}
-              </p>
+              {(() => {
+                const allComplete = userProgress.completedSteps.length >= 3
+                const title = allComplete ? "Complete" : isBlockedAtStep1 ? "Blocked" : `Step ${userProgress.currentStep}`
+                const subtitle = allComplete
+                  ? "All assessment steps finished"
+                  : isBlockedAtStep1
+                    ? "Failed at Step 1 — no retake"
+                    : "Ready to take"
+                return (
+                  <>
+                    <div className="text-2xl font-bold">{title}</div>
+                    <p className="text-xs text-muted-foreground">{subtitle}</p>
+                  </>
+                )
+              })()}
             </CardContent>
           </Card>
         </div>
